@@ -1,0 +1,8 @@
+{
+	"appId": "io.zealyinvites.app",
+	"appName": "Zealy Invite Manager",
+	"webDir": "dist",
+	"android": {
+		"allowMixedContent": false
+	}
+}

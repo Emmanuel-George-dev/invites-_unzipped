@@ -1,0 +1,119 @@
+apply plugin: 'com.android.application'
+apply plugin: 'org.jetbrains.kotlin.android'
+
+android {
+    namespace = "io.zealyinvites.app"
+    compileSdk = rootProject.ext.compileSdkVersion
+
+    defaultConfig {
+        applicationId "io.zealyinvites.app"
+        minSdkVersion rootProject.ext.minSdkVersion
+        targetSdkVersion rootProject.ext.targetSdkVersion
+        versionCode 1
+        versionName "1.0.0"
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        aaptOptions {
+            // Files and dirs to omit from the packaged assets dir.
+            ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
+        }
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    // Optional release signing: create android/keystore.properties (see README). Without it,
+    // assembleRelease produces an unsigned APK.
+    def ksFile = rootProject.file("keystore.properties")
+    if (ksFile.exists()) {
+        def ks = new Properties()
+        ksFile.withInputStream { ks.load(it) }
+        signingConfigs {
+            release {
+                storeFile rootProject.file(ks["storeFile"])
+                storePassword ks["storePassword"]
+                keyAlias ks["keyAlias"]
+                keyPassword ks["keyPassword"]
+            }
+        }
+    }
+
+    // Debug signing with the project's own debug.keystore (android/debug.keystore), so every
+    // machine builds debug APKs with the same key and a new build installs over the old one.
+    def dbgKs = rootProject.file("debug.keystore")
+    if (dbgKs.exists()) {
+        signingConfigs {
+            debug {
+                storeFile dbgKs
+                storePassword "android"
+                keyAlias "androiddebugkey"
+                keyPassword "android"
+            }
+        }
+    }
+
+    buildTypes {
+        debug {
+            versionNameSuffix "-debug"
+            applicationIdSuffix "" // same id, so the debug build replaces an installed debug build
+            if (dbgKs.exists()) signingConfig signingConfigs.debug
+        }
+        release {
+            if (ksFile.exists()) signingConfig signingConfigs.release
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+        }
+    }
+}
+
+repositories {
+    flatDir {
+        dirs '../capacitor-cordova-android-plugins/src/main/libs', 'libs'
+    }
+}
+
+dependencies {
+    implementation fileTree(include: ['*.jar'], dir: 'libs')
+    implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
+    implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
+    implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
+    implementation project(':capacitor-android')
+    testImplementation "junit:junit:$junitVersion"
+    androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
+    androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
+    implementation project(':capacitor-cordova-android-plugins')
+    implementation "androidx.core:core-ktx:$androidxCoreVersion"
+    implementation "androidx.webkit:webkit:$androidxWebkitVersion"
+    // EncryptedSharedPreferences: the account cookies at rest.
+    implementation "androidx.security:security-crypto:1.1.0-alpha06"
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_21
+    }
+}
+
+apply from: 'capacitor.build.gradle'
+
+// Release guard: fail the build if the debug-only web bundle or the debug DevTools made it into
+// a release APK.
+afterEvaluate {
+    def markers = ["What the classifier saw", "Nothing recorded yet", "Last page"]
+    tasks.matching { it.name == "mergeReleaseAssets" }.configureEach { t ->
+        t.doLast {
+            def dir = t.outputDir.get().asFile
+            dir.eachFileRecurse { f ->
+                if (f.isFile() && (f.name.endsWith(".js") || f.name.endsWith(".html") || f.name.endsWith(".json"))) {
+                    def txt = f.getText("UTF-8")
+                    markers.each { m ->
+                        if (txt.contains(m)) throw new GradleException("Release build contains debug content '" + m + "' in " + f)
+                    }
+                }
+            }
+        }
+    }
+    def releaseDevTools = file("src/release/java/io/zealyinvites/app/DevTools.kt")
+    if (!releaseDevTools.text.contains("ENABLED = false"))
+        throw new GradleException("src/release DevTools.kt must be the no-op stub (ENABLED = false)")
+}

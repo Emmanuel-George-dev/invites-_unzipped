@@ -1,0 +1,6 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <!-- Debug builds are labelled differently so both can sit on one phone. -->
+    <string name="app_name">Invite Manager Debug</string>
+    <string name="title_activity_main">Invite Manager Debug</string>
+</resources>
